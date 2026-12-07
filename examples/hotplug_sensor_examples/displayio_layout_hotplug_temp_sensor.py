@@ -327,7 +327,7 @@ while not esp.is_connected:
     except RuntimeError as e:
         print("could not connect to AP, retrying: ", e)
         continue
-print("Connected to", str(esp.ssid, "utf-8"), "\tRSSI:", esp.rssi)
+print("Connected to", esp.ap_info.ssid, "\tRSSI:", esp.ap_info.rssi)
 print("Please wait...")
 if myVars.read("my_debug"):
     print("My IP address is", esp.pretty_ip(esp.ip_address))
