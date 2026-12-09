@@ -13,6 +13,7 @@ instead the NTP class from adafruit_ntp.py will be used.
 import time
 from os import getenv
 
+import adafruit_connection_manager
 import adafruit_tmp117
 import adafruit_touchscreen
 import board
@@ -30,6 +31,7 @@ from adafruit_esp32spi import adafruit_esp32spi
 from adafruit_ntp import NTP
 from adafruit_pyportal import PyPortal
 from digitalio import DigitalInOut
+from rtc import RTC
 
 from adafruit_displayio_layout.layouts.tab_layout import TabLayout
 
@@ -315,7 +317,7 @@ if myVars.read("my_debug"):
     print("MAC addr:", [hex(i) for i in esp.MAC_address])
 
     for ap in esp.scan_networks():
-        print(f"\t{str(ap['ssid'], 'utf-8')}\t\tRSSI: {ap['rssi']:d}")
+        print(f"\t{ap.ssid}\t\tRSSI: {ap.rssi:d}")
 
 # Get our desired timezone
 location = getenv("timezone", None)
@@ -336,53 +338,53 @@ if myVars.read("my_debug"):
 
 
 def refresh_from_NTP():
-    # Fetch and set the microcontroller's current UTC time
-    # keep retrying until a valid time is returned
+    # Fetch the current time from the NTP server and set the internal clock,
+    # retrying until a valid time is returned
     timeout_cnt2 = 0
-    while not ntp.valid_time:
-        ntp.set_time(tz_offset)
-        if myVars.read("my_debug"):
-            print("Failed to obtain time, retrying in 5 seconds...")
-        timeout_cnt2 += 1
-        time.sleep(5)
-        if timeout_cnt2 > 10:
-            print("Timeout while trying to get ntp datetime to set the internal rtc")
+    while True:
+        try:
+            RTC().datetime = ntp.datetime
             break
+        except (OSError, ArithmeticError) as exc:
+            if myVars.read("my_debug"):
+                print("Failed to obtain time, retrying in 5 seconds...", exc)
+            timeout_cnt2 += 1
+            if timeout_cnt2 > 10:
+                print("Timeout while trying to get ntp datetime to set the internal rtc")
+                return
+            time.sleep(5)
 
+    myVars.write("online_time_present", True)
+    myVars.write("ntp_refresh", False)
+    # Get the current time in seconds since Jan 1, 1970 and correct it for local timezone
+    # (defined in settings.toml)
+    ntp_current_time = time.time()
     if myVars.read("my_debug"):
-        print("Value ntp.valid_time = ", ntp.valid_time)
+        print(f"Seconds since Jan 1, 1970: {ntp_current_time} seconds")
 
-    if ntp.valid_time:
-        myVars.write("online_time_present", True)
-        myVars.write("ntp_refresh", False)
-        # Get the current time in seconds since Jan 1, 1970 and correct it for local timezone
-        # (defined in settings.toml)
-        ntp_current_time = time.time()
-        if myVars.read("my_debug"):
-            print(f"Seconds since Jan 1, 1970: {ntp_current_time} seconds")
-
-        # Convert the current time in seconds since Jan 1, 1970 to a struct_time
-        myVars.write("default_dt", time.localtime(ntp_current_time))
-        if not myVars.read("my_debug"):
-            print(
-                "Internal clock synchronized from NTP pool, now =",
-                myVars.read("default_dt"),
-            )
+    # Convert the current time in seconds since Jan 1, 1970 to a struct_time
+    myVars.write("default_dt", time.localtime(ntp_current_time))
+    if not myVars.read("my_debug"):
+        print(
+            "Internal clock synchronized from NTP pool, now =",
+            myVars.read("default_dt"),
+        )
 
 
 if myVars.read("use_ntp"):
-    # Initialize the NTP object
-    ntp = NTP(esp)
-
     location = getenv("timezone", location)
     if myVars.read("my_debug"):
         print(f"location (from settings.toml) = {location}")
     if location == "Europe/Lisbon":
         if myVars.read("my_debug"):
             print("Using timezone Europe/Lisbon")
-        tz_offset = 3600
+        tz_offset = 1  # hours
     else:
         tz_offset = 0
+
+    # Initialize the NTP object
+    pool = adafruit_connection_manager.get_radio_socketpool(esp)
+    ntp = NTP(pool, tz_offset=tz_offset)
 
     refresh_from_NTP()
 
