@@ -494,14 +494,15 @@ class GridLayout(displayio.Group):
         :returns: cell coordinates x,y tuple or None if the pixel coordinates are
             outside the bounds of the GridLayout
         """
-        cell_size = self.cell_size_pixels
         if (
             not self.x <= pixel_location[0] < self.x + self.width
             or not self.y <= pixel_location[1] < self.y + self.height
         ):
             return None
 
-        cell_x_coord = (pixel_location[0] - self.x) // cell_size[0]
-        cell_y_coord = (pixel_location[1] - self.y) // cell_size[1]
+        # Cell n starts at int(n * width / grid_size), matching _layout_cells().
+        # This finds the last cell that starts at or before the pixel.
+        cell_x_coord = ((pixel_location[0] - self.x + 1) * self.grid_size[0] - 1) // self.width
+        cell_y_coord = ((pixel_location[1] - self.y + 1) * self.grid_size[1] - 1) // self.height
 
         return cell_x_coord, cell_y_coord
