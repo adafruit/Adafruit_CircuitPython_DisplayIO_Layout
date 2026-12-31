@@ -55,6 +55,7 @@ class TabLayout(displayio.Group):
     :param int x: x location the layout should be placed. Pixel coordinates.
     :param int y: y location the layout should be placed. Pixel coordinates.
     :param AnyDisplay display: The Display object to show the tab layout on.
+      Defaults to ``supervisor.runtime.display`` or, on older firmware, ``board.DISPLAY``.
     :param int tab_text_scale: Size of the text shown in the tabs.
       Whole numbers 1 and greater are valid
     :param Optional[Union[BuiltinFont, BDF, PCF]] custom_font: A pre-loaded font object to use
@@ -88,10 +89,15 @@ class TabLayout(displayio.Group):
         tab_count: int = None,
     ):
         if display is None:
+            import supervisor  # noqa: PLC0415, non-top-level-import
+
+            display = getattr(supervisor.runtime, "display", None)
+        if display is None:
             import board  # noqa: PLC0415, non-top-level-import
 
-            if hasattr(board, "DISPLAY"):
-                display = board.DISPLAY
+            display = getattr(board, "DISPLAY", None)
+        if display is None:
+            raise ValueError("TabLayout requires a display when no built-in display is available")
         if inactive_tab_spritesheet is None:
             raise AttributeError("Must pass inactive_tab_spritesheet")
         if showing_tab_spritesheet is None:
