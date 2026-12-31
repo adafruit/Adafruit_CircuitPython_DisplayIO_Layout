@@ -7,7 +7,6 @@ Make a TabLayout and illustrate the most basic features and usage.
 
 import time
 
-import board
 import displayio
 import terminalio
 from adafruit_display_shapes.circle import Circle
@@ -19,12 +18,8 @@ from adafruit_displayio_layout.layouts.tab_layout import TabLayout
 
 CHANGE_DELAY = 1.0  # Seconds to wait before auto-advancing to the next tab
 
-# built-in display
-display = board.DISPLAY
-
-# create and show main_group
+# create the main group
 main_group = displayio.Group()
-display.root_group = main_group
 
 font = terminalio.FONT
 
@@ -32,7 +27,6 @@ font = terminalio.FONT
 test_page_layout = TabLayout(
     x=0,
     y=0,
-    display=board.DISPLAY,
     tab_text_scale=2,
     custom_font=font,
     inactive_tab_spritesheet="bmps/inactive_tab_sprite.bmp",
@@ -106,8 +100,9 @@ test_page_layout.add_content(page_2_group, "Two")
 test_page_layout.add_content(page_3_group, "Thr")
 test_page_layout.add_content(page_4_group, "For")
 
-# add it to the group that is showing on the display
+# Show the group on the same built-in display used for the tabs
 main_group.append(test_page_layout)
+test_page_layout.display.root_group = main_group
 
 # change page with function by name
 test_page_layout.show_page(page_name="Thr")
